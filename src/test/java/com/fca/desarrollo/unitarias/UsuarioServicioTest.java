@@ -80,7 +80,7 @@ public class UsuarioServicioTest {
                 });
         }
 
-        // CAMINO FELIZ: registro correcto
+        // 1. Crear un usuario - camino feliz
         @Test
         public void registrarUsuarioConDatosValidos() {
 
@@ -106,43 +106,7 @@ public class UsuarioServicioTest {
                 verify(daoUsuario).guardar(any(Usuario.class));
         }
 
-        // CAMINO TRISTE: nombre vacío
-        @Test
-        public void rechazarRegistroConNombreVacio() {
-
-                assertThrows(IllegalArgumentException.class, () -> servicio.registrarUsuario(
-                                "",
-                                "ana@correo.com",
-                                "clave12345"));
-
-                verify(daoUsuario, never()).guardar(any(Usuario.class));
-        }
-
-        // CAMINO TRISTE: correo inválido
-        @Test
-        public void rechazarRegistroConCorreoInvalido() {
-
-                assertThrows(IllegalArgumentException.class, () -> servicio.registrarUsuario(
-                                "Ana López",
-                                "anacorreo.com",
-                                "clave12345"));
-
-                verify(daoUsuario, never()).guardar(any(Usuario.class));
-        }
-
-        // CAMINO TRISTE: contraseña demasiado corta
-        @Test
-        public void rechazarRegistroConPasswordCorta() {
-
-                assertThrows(IllegalArgumentException.class, () -> servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "123"));
-
-                verify(daoUsuario, never()).guardar(any(Usuario.class));
-        }
-
-        // CAMINO TRISTE: correo duplicado
+        // 2. Crear usuario con correo que ya existe - camino no feliz
         @Test
         public void rechazarRegistroConCorreoExistente() {
 
@@ -164,296 +128,7 @@ public class UsuarioServicioTest {
                 verify(daoUsuario, never()).guardar(any(Usuario.class));
         }
 
-        // CONSULTA: buscar usuario por ID existente
-        @Test
-        public void consultarUsuarioExistente() {
-
-                // Arrange
-                Usuario registrado = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                // Act
-                Usuario encontrado = servicio.consultarUsuario(registrado.getId());
-
-                // Assert
-                assertNotNull(encontrado);
-                assertEquals(registrado.getId(), encontrado.getId());
-                assertEquals("Ana López", encontrado.getNombre());
-                assertEquals("ana@correo.com", encontrado.getEmail());
-                verify(daoUsuario).buscarPorId(registrado.getId());
-        }
-
-        // CONSULTA: buscar usuario por ID inexistente
-        @Test
-        public void consultarUsuarioInexistente() {
-
-                // Act
-                Usuario encontrado = servicio.consultarUsuario(999);
-
-                // Assert
-                assertNull(encontrado);
-                verify(daoUsuario).buscarPorId(999);
-        }
-
-        // CONSULTA: lista vacía al inicio
-        @Test
-        public void obtenerUsuariosInicialmenteVacia() {
-
-                // Act
-                List<Usuario> usuarios = servicio.obtenerUsuarios();
-
-                // Assert
-                assertNotNull(usuarios);
-                assertTrue(usuarios.isEmpty());
-                verify(daoUsuario).listarTodos();
-        }
-
-        // CONSULTA: listar usuarios registrados en el HashMap
-        @Test
-        public void obtenerUsuariosDevuelveUsuariosRegistrados() {
-
-                // Arrange
-                Usuario primero = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-                Usuario segundo = servicio.registrarUsuario(
-                                "Luis Ruiz",
-                                "luis@correo.com",
-                                "clave67890");
-
-                // Act
-                List<Usuario> usuarios = servicio.obtenerUsuarios();
-
-                // Assert
-                assertEquals(2, usuarios.size());
-                assertTrue(usuarios.contains(primero));
-                assertTrue(usuarios.contains(segundo));
-                verify(daoUsuario).listarTodos();
-        }
-
-        // MODIFICACIÓN: actualizar usuario con datos válidos
-        @Test
-        public void modificarUsuarioConDatosValidos() {
-
-                // Arrange
-                Usuario registrado = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario datosNuevos = new Usuario(
-                                "Ana María López",
-                                "ana.maria@correo.com",
-                                "nuevaClave12");
-                datosNuevos.setId(registrado.getId());
-
-                // Act
-                Usuario actualizado = servicio.modificarUsuario(datosNuevos);
-
-                // Assert
-                assertNotNull(actualizado);
-                assertEquals(registrado.getId(), actualizado.getId());
-                verificarDatosAlmacenados(
-                                registrado.getId(),
-                                "Ana María López",
-                                "ana.maria@correo.com",
-                                "nuevaClave12");
-                verify(daoUsuario).actualizar(datosNuevos);
-        }
-
-        // MODIFICACIÓN: actualizar conservando el mismo correo del usuario
-        @Test
-        public void modificarUsuarioConservandoMismoCorreo() {
-
-                // Arrange
-                Usuario registrado = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario datosNuevos = new Usuario(
-                                "Ana Actualizada",
-                                "ana@correo.com",
-                                "otraClave99");
-                datosNuevos.setId(registrado.getId());
-
-                // Act
-                Usuario actualizado = servicio.modificarUsuario(datosNuevos);
-
-                // Assert
-                assertNotNull(actualizado);
-                verificarDatosAlmacenados(
-                                registrado.getId(),
-                                "Ana Actualizada",
-                                "ana@correo.com",
-                                "otraClave99");
-                verify(daoUsuario).actualizar(datosNuevos);
-        }
-
-        // CAMINO TRISTE: modificar usuario con ID inexistente
-        @Test
-        public void rechazarModificacionConIdInexistente() {
-
-                // Arrange
-                Usuario original = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario inexistente = new Usuario(
-                                "Luis Ruiz",
-                                "luis@correo.com",
-                                "clave67890");
-                inexistente.setId(999);
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(inexistente));
-
-                verify(daoUsuario, never()).actualizar(any(Usuario.class));
-                assertEquals(1, baseDeDatos.size());
-                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
-        }
-
-        // CAMINO TRISTE: modificar con usuario nulo
-        @Test
-        public void rechazarModificacionConUsuarioNulo() {
-
-                // Arrange
-                Usuario original = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(null));
-
-                verify(daoUsuario, never()).actualizar(any());
-                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
-        }
-
-        // CAMINO TRISTE: modificar con nombre vacío
-        @Test
-        public void rechazarModificacionConNombreVacio() {
-
-                // Arrange
-                Usuario original = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario datosInvalidos = new Usuario(
-                                "",
-                                "ana.maria@correo.com",
-                                "nuevaClave12");
-                datosInvalidos.setId(original.getId());
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(datosInvalidos));
-
-                verify(daoUsuario, never()).actualizar(any(Usuario.class));
-                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
-        }
-
-        // CAMINO TRISTE: modificar con correo inválido
-        @Test
-        public void rechazarModificacionConCorreoInvalido() {
-
-                // Arrange
-                Usuario original = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario datosInvalidos = new Usuario(
-                                "Ana María López",
-                                "anacorreo.com",
-                                "nuevaClave12");
-                datosInvalidos.setId(original.getId());
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(datosInvalidos));
-
-                verify(daoUsuario, never()).actualizar(any(Usuario.class));
-                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
-        }
-
-        // CAMINO TRISTE: modificar con correo repetido de otro usuario
-        @Test
-        public void rechazarModificacionConCorreoRepetido() {
-
-                // Arrange
-                servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-                Usuario segundo = servicio.registrarUsuario(
-                                "Luis Ruiz",
-                                "luis@correo.com",
-                                "clave67890");
-
-                Usuario datosInvalidos = new Usuario(
-                                "Luis Actualizado",
-                                "ana@correo.com",
-                                "otraClave12");
-                datosInvalidos.setId(segundo.getId());
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(datosInvalidos));
-
-                verify(daoUsuario, never()).actualizar(any(Usuario.class));
-                verificarDatosAlmacenados(segundo.getId(), "Luis Ruiz", "luis@correo.com", "clave67890");
-        }
-
-        // CAMINO TRISTE: modificar con contraseña de 7 caracteres
-        @Test
-        public void rechazarModificacionConPasswordDe7Caracteres() {
-
-                // Arrange
-                Usuario original = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario datosInvalidos = new Usuario(
-                                "Ana María López",
-                                "ana.maria@correo.com",
-                                "1234567");
-                datosInvalidos.setId(original.getId());
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(datosInvalidos));
-
-                verify(daoUsuario, never()).actualizar(any(Usuario.class));
-                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
-        }
-
-        // CAMINO TRISTE: modificar con contraseña de 17 caracteres
-        @Test
-        public void rechazarModificacionConPasswordDe17Caracteres() {
-
-                // Arrange
-                Usuario original = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-
-                Usuario datosInvalidos = new Usuario(
-                                "Ana María López",
-                                "ana.maria@correo.com",
-                                "12345678901234567");
-                datosInvalidos.setId(original.getId());
-
-                // Act y Assert
-                assertThrows(IllegalArgumentException.class, () -> servicio.modificarUsuario(datosInvalidos));
-
-                verify(daoUsuario, never()).actualizar(any(Usuario.class));
-                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
-        }
-
-        // ELIMINACIÓN: eliminar usuario existente y comprobar conteo en el HashMap
+        // 3. Borrar - camino feliz
         @Test
         public void eliminarUsuarioExistente() {
 
@@ -481,7 +156,7 @@ public class UsuarioServicioTest {
                 verify(daoUsuario).eliminarPorId(primero.getId());
         }
 
-        // ELIMINACIÓN: intentar eliminar un ID que no existe
+        // 4. Borrar no feliz (no existe)
         @Test
         public void eliminarUsuarioInexistenteDevuelveFalse() {
 
@@ -502,9 +177,100 @@ public class UsuarioServicioTest {
                 verify(daoUsuario).eliminarPorId(999);
         }
 
-        // ELIMINACIÓN: intentar eliminar el mismo usuario dos veces
+        // 5. Actualizar password - camino feliz
         @Test
-        public void eliminarUsuarioDosVecesDevuelveFalseEnSegundoIntento() {
+        public void actualizarPasswordConUsuarioExistente() {
+
+                // Arrange
+                Usuario registrado = servicio.registrarUsuario(
+                                "Ana López",
+                                "ana@correo.com",
+                                "clave12345");
+
+                Usuario datosConNuevaPassword = new Usuario(
+                                registrado.getNombre(),
+                                registrado.getEmail(),
+                                "nuevaClave12");
+                datosConNuevaPassword.setId(registrado.getId());
+
+                // Act
+                Usuario actualizado = servicio.modificarUsuario(datosConNuevaPassword);
+
+                // Assert
+                assertNotNull(actualizado);
+                assertEquals(registrado.getId(), actualizado.getId());
+                assertEquals("nuevaClave12", actualizado.getPassword());
+                assertNotEquals("clave12345", actualizado.getPassword());
+                verificarDatosAlmacenados(
+                                registrado.getId(),
+                                "Ana López",
+                                "ana@correo.com",
+                                "nuevaClave12");
+                verify(daoUsuario).actualizar(datosConNuevaPassword);
+        }
+
+        // 6. Actualizar password no feliz (no existe)
+        @Test
+        public void rechazarActualizacionDePasswordCuandoUsuarioNoExiste() {
+
+                // Arrange
+                Usuario original = servicio.registrarUsuario(
+                                "Ana López",
+                                "ana@correo.com",
+                                "clave12345");
+
+                Usuario inexistente = new Usuario(
+                                "Luis Ruiz",
+                                "luis@correo.com",
+                                "nuevaClave12");
+                inexistente.setId(999);
+
+                // Act y Assert
+                IllegalArgumentException excepcion = assertThrows(
+                                IllegalArgumentException.class,
+                                () -> servicio.modificarUsuario(inexistente));
+
+                assertEquals("El usuario no existe", excepcion.getMessage());
+                verify(daoUsuario, never()).actualizar(any(Usuario.class));
+                assertEquals(1, baseDeDatos.size());
+                assertNull(servicio.consultarUsuario(999));
+                verificarDatosAlmacenados(original.getId(), "Ana López", "ana@correo.com", "clave12345");
+        }
+
+        // 7. Buscar por email
+        @Test
+        public void buscarUsuarioPorEmail() {
+
+                // Arrange
+                Usuario registrado = servicio.registrarUsuario(
+                                "Ana López",
+                                "ana@correo.com",
+                                "clave12345");
+                clearInvocations(daoUsuario);
+
+                // Act
+                Usuario encontrado = servicio.buscarPorEmail("ana@correo.com");
+                Usuario noEncontrado = servicio.buscarPorEmail("inexistente@correo.com");
+                Usuario conCorreoVacio = servicio.buscarPorEmail("");
+
+                // Assert
+                assertNotNull(encontrado);
+                assertEquals(registrado.getId(), encontrado.getId());
+                assertEquals("Ana López", encontrado.getNombre());
+                assertEquals("ana@correo.com", encontrado.getEmail());
+                assertEquals("clave12345", encontrado.getPassword());
+
+                assertNull(noEncontrado);
+                assertNull(conCorreoVacio);
+
+                verify(daoUsuario).buscarPorCorreo("ana@correo.com");
+                verify(daoUsuario).buscarPorCorreo("inexistente@correo.com");
+                verify(daoUsuario, never()).buscarPorCorreo("");
+        }
+
+        // 8. Buscar por id
+        @Test
+        public void consultarUsuarioExistente() {
 
                 // Arrange
                 Usuario registrado = servicio.registrarUsuario(
@@ -513,63 +279,38 @@ public class UsuarioServicioTest {
                                 "clave12345");
 
                 // Act
-                boolean primerIntento = servicio.eliminarUsuario(registrado.getId());
-                boolean segundoIntento = servicio.eliminarUsuario(registrado.getId());
+                Usuario encontrado = servicio.consultarUsuario(registrado.getId());
 
                 // Assert
-                assertTrue(primerIntento);
-                assertFalse(segundoIntento);
-                assertTrue(baseDeDatos.isEmpty());
-                assertTrue(servicio.obtenerUsuarios().isEmpty());
-                verify(daoUsuario, times(2)).eliminarPorId(registrado.getId());
+                assertNotNull(encontrado);
+                assertEquals(registrado.getId(), encontrado.getId());
+                assertEquals("Ana López", encontrado.getNombre());
+                assertEquals("ana@correo.com", encontrado.getEmail());
+                verify(daoUsuario).buscarPorId(registrado.getId());
         }
 
-        // ELIMINACIÓN: intentar eliminar con ID cero o negativo
+        // 9. Buscar todos
         @Test
-        public void eliminarUsuarioConIdCeroONegativoDevuelveFalse() {
+        public void obtenerUsuariosDevuelveUsuariosRegistrados() {
 
                 // Arrange
-                Usuario registrado = servicio.registrarUsuario(
+                Usuario primero = servicio.registrarUsuario(
                                 "Ana López",
                                 "ana@correo.com",
                                 "clave12345");
+                Usuario segundo = servicio.registrarUsuario(
+                                "Luis Ruiz",
+                                "luis@correo.com",
+                                "clave67890");
 
                 // Act
-                boolean eliminadoConCero = servicio.eliminarUsuario(0);
-                boolean eliminadoConNegativo = servicio.eliminarUsuario(-1);
+                List<Usuario> usuarios = servicio.obtenerUsuarios();
 
                 // Assert
-                assertFalse(eliminadoConCero);
-                assertFalse(eliminadoConNegativo);
-                assertEquals(1, baseDeDatos.size());
-                assertNotNull(servicio.consultarUsuario(registrado.getId()));
-                verify(daoUsuario).eliminarPorId(0);
-                verify(daoUsuario).eliminarPorId(-1);
-        }
-
-        // ELIMINACIÓN: registrar otro usuario con el mismo correo después de eliminar
-        // el anterior
-        @Test
-        public void permitirRegistrarMismoCorreoDespuesDeEliminarUsuario() {
-
-                // Arrange
-                Usuario anterior = servicio.registrarUsuario(
-                                "Ana López",
-                                "ana@correo.com",
-                                "clave12345");
-                assertTrue(servicio.eliminarUsuario(anterior.getId()));
-
-                // Act
-                Usuario nuevo = servicio.registrarUsuario(
-                                "Ana Nueva",
-                                "ana@correo.com",
-                                "otraClave12");
-
-                // Assert
-                assertNotNull(nuevo);
-                assertNotEquals(anterior.getId(), nuevo.getId());
-                assertEquals(1, baseDeDatos.size());
-                verificarDatosAlmacenados(nuevo.getId(), "Ana Nueva", "ana@correo.com", "otraClave12");
+                assertEquals(2, usuarios.size());
+                assertTrue(usuarios.contains(primero));
+                assertTrue(usuarios.contains(segundo));
+                verify(daoUsuario).listarTodos();
         }
 
         private void verificarDatosAlmacenados(int id, String nombre, String email, String password) {

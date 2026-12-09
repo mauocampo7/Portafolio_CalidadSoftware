@@ -38,6 +38,13 @@ public class UsuarioServicio {
         return daoUsuario.buscarPorId(id);
     }
 
+    public Usuario buscarPorEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return null;
+        }
+        return daoUsuario.buscarPorCorreo(email);
+    }
+
     public Usuario modificarUsuario(Usuario usuario) {
 
         if (usuario == null) {

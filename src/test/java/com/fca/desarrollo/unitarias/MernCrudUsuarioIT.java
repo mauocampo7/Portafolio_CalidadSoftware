@@ -22,7 +22,8 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 /**
- * Pruebas funcionales con Selenium 4.54.0 (Chrome) para las operaciones CRUD de usuarios
+ * Pruebas funcionales con Selenium 4.54.0 (Chrome) para las operaciones CRUD de
+ * usuarios
  * en https://mern-crud-mpfr.onrender.com/.
  */
 public class MernCrudUsuarioIT {
@@ -83,7 +84,8 @@ public class MernCrudUsuarioIT {
     @Test
     void crearUsuarioCaminoFeliz() {
         String sufijo = generarSufijo();
-        // La API aplica formato Title Case a cada palabra del nombre; usar solo dígitos evita alteración.
+        // La API aplica formato Title Case a cada palabra del nombre; usar solo dígitos
+        // evita alteración.
         String nombre = "Usuario Selenium " + generarSufijoNumerico();
         String email = "selenium_" + sufijo + "@correo.com";
         String edad = "26";
@@ -109,7 +111,8 @@ public class MernCrudUsuarioIT {
         String emailRepetido = "repetido_" + generarSufijo() + "@correo.com";
 
         try {
-            // Se registra primero un usuario base para garantizar un correo existente aislado.
+            // Se registra primero un usuario base para garantizar un correo existente
+            // aislado.
             registrarUsuarioYEsperarConfirmacion(
                     "Usuario Base " + generarSufijoNumerico(), emailRepetido, "28", "Female");
             cerrarModalSiEstaAbierto();
@@ -245,7 +248,8 @@ public class MernCrudUsuarioIT {
             assertTrue(filaEncontrada.isPresent(), "El usuario registrado debe encontrarse en la tabla");
             verificarCeldasFila(filaEncontrada.get(), nombre, email, "30", "m");
             assertTrue(filaEncontrada.get().findElement(By.xpath(".//button[normalize-space()='Edit']")).isDisplayed());
-            assertTrue(filaEncontrada.get().findElement(By.xpath(".//button[normalize-space()='Delete']")).isDisplayed());
+            assertTrue(
+                    filaEncontrada.get().findElement(By.xpath(".//button[normalize-space()='Delete']")).isDisplayed());
 
             assertTrue(buscarFilaEnTablaPorCorreo(emailInexistente).isEmpty(),
                     "Un correo no registrado no debe aparecer en la tabla");
@@ -271,7 +275,8 @@ public class MernCrudUsuarioIT {
         wait.until(ExpectedConditions.elementToBeClickable(locatorBotonFila(email, "Edit"))).click();
         wait.until(ExpectedConditions.visibilityOfElementLocated(MODAL_ACTIVO));
         assertEquals("Edit User", driver.findElement(MODAL_HEADER).getText());
-        // Espera a que el modal cargue los datos actuales del usuario vía API antes de editar.
+        // Espera a que el modal cargue los datos actuales del usuario vía API antes de
+        // editar.
         wait.until(ExpectedConditions.attributeToBe(INPUT_EMAIL, "value", email));
     }
 
@@ -307,7 +312,8 @@ public class MernCrudUsuarioIT {
 
     private WebElement esperarMensajeExito(String textoEsperado) {
         // Semantic UI mantiene el contenedor del mensaje en el DOM antes de enviar;
-        // esperamos tanto form.success como el texto esperado para evitar lecturas prematuras.
+        // esperamos tanto form.success como el texto esperado para evitar lecturas
+        // prematuras.
         wait.until(ExpectedConditions.presenceOfElementLocated(FORM_EXITO));
         WebElement mensajeExito = wait.until(ExpectedConditions.visibilityOfElementLocated(MENSAJE_EXITO));
         wait.until(ExpectedConditions.textToBePresentInElementLocated(MENSAJE_EXITO_TEXTO, textoEsperado));

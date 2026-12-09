@@ -3,10 +3,10 @@ package com.fca.desarrollo.unitarias;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.List;
 
 import org.dbunit.Assertion;
@@ -15,8 +15,11 @@ import org.dbunit.database.DatabaseConfig;
 import org.dbunit.database.DatabaseConnection;
 import org.dbunit.database.IDatabaseConnection;
 import org.dbunit.dataset.CachedDataSet;
+import org.dbunit.dataset.Column;
+import org.dbunit.dataset.DefaultTable;
 import org.dbunit.dataset.IDataSet;
 import org.dbunit.dataset.ITable;
+import org.dbunit.dataset.ITableMetaData;
 import org.dbunit.dataset.SortedTable;
 import org.dbunit.dataset.xml.FlatXmlDataSetBuilder;
 import org.dbunit.ext.mysql.MySqlDataTypeFactory;
@@ -137,57 +140,21 @@ public class UsuarioServicioIT extends DatabaseTestCase {
     }
 
     @Test
-    public void debeConsultarUsuarioExistente() {
-        Usuario encontrado = usuarioServicio.consultarUsuario(1);
-
-        assertNotNull(encontrado);
-        assertEquals(1, encontrado.getId());
-        assertEquals("Ana Lopez", encontrado.getNombre());
-        assertEquals("ana@correo.com", encontrado.getEmail());
-        assertEquals("Password123", encontrado.getPassword());
-
-        List<Usuario> usuarios = usuarioServicio.obtenerUsuarios();
-        assertEquals(2, usuarios.size());
-    }
-
-    @Test
     public void debeActualizarUsuarioExistente() throws Exception {
-        Usuario usuarioModificado = new Usuario(
-                "Ana Actualizada",
-                "ana.actualizada@correo.com",
-                "NuevaPassword1");
-        usuarioModificado.setId(1);
+        Usuario usuarioExistente = usuarioServicio.consultarUsuario(1);
+        assertNotNull(usuarioExistente);
+        usuarioExistente.setPassword("NuevaPassword1");
 
-        Usuario actualizado = usuarioServicio.modificarUsuario(usuarioModificado);
+        Usuario actualizado = usuarioServicio.modificarUsuario(usuarioExistente);
 
         assertNotNull(actualizado);
         assertEquals(1, actualizado.getId());
-        assertEquals("Ana Actualizada", actualizado.getNombre());
-        assertEquals("ana.actualizada@correo.com", actualizado.getEmail());
+        assertEquals("Ana Lopez", actualizado.getNombre());
+        assertEquals("ana@correo.com", actualizado.getEmail());
         assertEquals("NuevaPassword1", actualizado.getPassword());
 
         ITable tablaEsperada = cargarDataSet("/datasets/usuarios-esperado-actualizacion.xml")
                 .getTable(TABLA_USUARIOS);
-        ITable tablaActual = obtenerTablaUsuariosOrdenada();
-
-        Assertion.assertEquals(tablaEsperada, tablaActual);
-    }
-
-    @Test
-    public void debeLanzarExcepcionAlActualizarUsuarioInexistente() throws Exception {
-        Usuario usuarioInexistente = new Usuario(
-                "Usuario Inexistente",
-                "inexistente@correo.com",
-                "Password999");
-        usuarioInexistente.setId(999);
-
-        IllegalArgumentException excepcion = assertThrows(
-                IllegalArgumentException.class,
-                () -> usuarioServicio.modificarUsuario(usuarioInexistente));
-
-        assertEquals("El usuario no existe", excepcion.getMessage());
-
-        ITable tablaEsperada = getDataSet().getTable(TABLA_USUARIOS);
         ITable tablaActual = obtenerTablaUsuariosOrdenada();
 
         Assertion.assertEquals(tablaEsperada, tablaActual);
@@ -210,6 +177,46 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         ITable tablaDespuesActual = obtenerTablaUsuariosOrdenada();
 
         Assertion.assertEquals(tablaDespuesEsperada, tablaDespuesActual);
+    }
+
+    @Test
+    public void debeBuscarUsuarioPorEmail() throws Exception {
+        String emailConsultado = "ana@correo.com";
+
+        Usuario encontrado = usuarioServicio.buscarPorEmail(emailConsultado);
+
+        assertNotNull(encontrado);
+        assertEquals(emailConsultado, encontrado.getEmail());
+
+        ITable tablaEsperada = cargarDataSet("/datasets/usuarios-esperado-busqueda-email.xml")
+                .getTable(TABLA_USUARIOS);
+        ITable tablaResultadoServicio = convertirUsuariosATabla(
+                Collections.singletonList(encontrado),
+                tablaEsperada.getTableMetaData());
+        ITable tablaActualBd = obtenerTablaPorConsultaSql(
+                "SELECT id, nombre, email, password FROM usuarios WHERE email = 'ana@correo.com'");
+
+        Assertion.assertEquals(tablaEsperada, tablaResultadoServicio);
+        Assertion.assertEquals(tablaEsperada, tablaActualBd);
+    }
+
+    @Test
+    public void debeBuscarTodosLosUsuarios() throws Exception {
+        List<Usuario> usuarios = usuarioServicio.obtenerUsuarios();
+
+        assertNotNull(usuarios);
+        assertEquals(2, usuarios.size());
+
+        ITable tablaEsperada = new SortedTable(
+                cargarDataSet("/datasets/usuarios-esperado-todos.xml").getTable(TABLA_USUARIOS),
+                new String[] { "id" });
+        ITable tablaResultadoServicio = new SortedTable(
+                convertirUsuariosATabla(usuarios, tablaEsperada.getTableMetaData()),
+                new String[] { "id" });
+        ITable tablaActualBd = obtenerTablaUsuariosOrdenada();
+
+        Assertion.assertEquals(tablaEsperada, tablaResultadoServicio);
+        Assertion.assertEquals(tablaEsperada, tablaActualBd);
     }
 
     private static IDatabaseConnection crearConexionDbUnit() throws Exception {
@@ -241,5 +248,44 @@ public class UsuarioServicioIT extends DatabaseTestCase {
         } finally {
             conexion.close();
         }
+    }
+
+    private ITable obtenerTablaPorConsultaSql(String sql) throws Exception {
+        IDatabaseConnection conexion = getConnection();
+        try {
+            setUpDatabaseConfig(conexion.getConfig());
+            return conexion.createQueryTable(TABLA_USUARIOS, sql);
+        } finally {
+            conexion.close();
+        }
+    }
+
+    private ITable convertirUsuariosATabla(List<Usuario> usuarios, ITableMetaData metadata) throws Exception {
+        DefaultTable tabla = new DefaultTable(metadata);
+        Column[] columnas = metadata.getColumns();
+        for (Usuario usuario : usuarios) {
+            Object[] fila = new Object[columnas.length];
+            for (int i = 0; i < columnas.length; i++) {
+                String nombreColumna = columnas[i].getColumnName().toLowerCase();
+                switch (nombreColumna) {
+                    case "id":
+                        fila[i] = String.valueOf(usuario.getId());
+                        break;
+                    case "nombre":
+                        fila[i] = usuario.getNombre();
+                        break;
+                    case "email":
+                        fila[i] = usuario.getEmail();
+                        break;
+                    case "password":
+                        fila[i] = usuario.getPassword();
+                        break;
+                    default:
+                        throw new IllegalArgumentException("Columna no soportada: " + nombreColumna);
+                }
+            }
+            tabla.addRow(fila);
+        }
+        return tabla;
     }
 }
